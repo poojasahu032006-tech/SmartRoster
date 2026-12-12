@@ -1,0 +1,1 @@
+"""SmartRoster automated test suite."""
