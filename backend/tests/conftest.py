@@ -1,4 +1,4 @@
-﻿"""Pytest fixtures using isolated in-memory SQLite (zero external DB access)."""
+"""Pytest fixtures using isolated in-memory SQLite (zero external DB access)."""
 
 import pytest
 from itsdangerous import URLSafeTimedSerializer
@@ -40,15 +40,16 @@ def client(app):
             email="test-admin@smartroster.local",
             password_hash=generate_password_hash("TestPassword123!"),
             role="ADMIN",
+            is_active=True,
         )
         db.session.add(user)
         db.session.commit()
 
         serializer = URLSafeTimedSerializer(
             app.config["SECRET_KEY"],
-            salt="smartroster-auth-v1",
+            salt="smartroster-auth-token",
         )
-        token = serializer.dumps(user.id)
+        token = serializer.dumps({"user_id": user.id})
 
     test_client = app.test_client()
     test_client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"

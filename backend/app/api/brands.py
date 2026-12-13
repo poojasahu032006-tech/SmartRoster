@@ -1,4 +1,5 @@
-﻿"""Brands, processes, and employee process assignments API."""
+﻿
+"""Brands, processes, and employee process assignments API."""
 
 from datetime import time
 
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
+from app.api.auth import roles_required
 from app.models import (
     Brand,
     BrandProcess,
@@ -267,6 +269,7 @@ def list_brands():
 
 
 @brands_bp.post("")
+@roles_required("ADMIN")
 def create_brand():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -297,6 +300,7 @@ def create_brand():
 
 
 @brands_bp.patch("/<int:brand_id>")
+@roles_required("ADMIN")
 def update_brand(brand_id):
     brand = db.session.get(Brand, brand_id)
     if brand is None:
@@ -346,6 +350,7 @@ def list_brand_processes(brand_id):
 
 
 @brands_bp.post("/<int:brand_id>/processes")
+@roles_required("ADMIN")
 def create_brand_process(brand_id):
     if db.session.get(Brand, brand_id) is None:
         return jsonify({"error": "Brand not found."}), 404
@@ -380,6 +385,7 @@ def create_brand_process(brand_id):
 
 
 @brands_bp.patch("/processes/<int:process_id>")
+@roles_required("ADMIN")
 def update_brand_process(process_id):
     process = db.session.get(BrandProcess, process_id)
     if process is None:
@@ -436,6 +442,7 @@ def list_assignments():
 
 
 @brands_bp.post("/assignments")
+@roles_required("ADMIN", "MANAGER")
 def create_assignment():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -466,6 +473,7 @@ def create_assignment():
 
 
 @brands_bp.patch("/assignments/<int:assignment_id>")
+@roles_required("ADMIN", "MANAGER")
 def update_assignment(assignment_id):
     assignment = db.session.get(EmployeeProcessAssignment, assignment_id)
     if assignment is None:
@@ -502,6 +510,7 @@ def update_assignment(assignment_id):
 
 
 @brands_bp.delete("/assignments/<int:assignment_id>")
+@roles_required("ADMIN", "MANAGER")
 def delete_assignment(assignment_id):
     assignment = db.session.get(EmployeeProcessAssignment, assignment_id)
     if assignment is None:

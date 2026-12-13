@@ -1,4 +1,5 @@
-﻿"""Pods API: list, create, and update operational pods."""
+﻿
+"""Pods API: list, create, and update operational pods."""
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
@@ -6,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import Employee, Pod
+from app.api.auth import roles_required
 
 pods_bp = Blueprint("pods", __name__)
 
@@ -32,6 +34,7 @@ def list_pods():
 
 
 @pods_bp.post("")
+@roles_required("ADMIN")
 def create_pod():
     data = request.get_json(silent=True)
 
@@ -74,6 +77,7 @@ def create_pod():
 
 
 @pods_bp.patch("/<int:pod_id>")
+@roles_required("ADMIN")
 def update_pod(pod_id):
     pod = db.session.get(Pod, pod_id)
 

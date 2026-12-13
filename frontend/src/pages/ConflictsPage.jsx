@@ -25,7 +25,9 @@ function suggestionLabel(suggestion) {
   );
 }
 
-export default function ConflictsPage() {
+export default function ConflictsPage({ user }) {
+  const canManage = ["ADMIN", "MANAGER"].includes(user?.role);
+
   const [rosters, setRosters] = useState([]);
   const [selectedRoster, setSelectedRoster] = useState("");
   const [conflicts, setConflicts] = useState([]);
@@ -89,6 +91,8 @@ export default function ConflictsPage() {
   }, [selectedRoster, loadConflicts]);
 
   async function resolveConflict(conflict, suggestionIndex) {
+    if (!canManage) return;
+
     const label = suggestionLabel(
       (conflict.suggested_resolutions || [])[suggestionIndex]
     );
@@ -304,14 +308,17 @@ export default function ConflictsPage() {
                             {suggestions.map((suggestion, index) => (
                               <div key={index} className="sr-conflict-suggestion">
                                 <div>{suggestionLabel(suggestion)}</div>
-                                <Button
-                                  variant="primary"
-                                  busy={resolvingId === conflict.id}
-                                  disabled={resolvingId !== null}
-                                  onClick={() => resolveConflict(conflict, index)}
-                                >
-                                  Apply
-                                </Button>
+
+                                {canManage && (
+                                  <Button
+                                    variant="primary"
+                                    busy={resolvingId === conflict.id}
+                                    disabled={resolvingId !== null}
+                                    onClick={() => resolveConflict(conflict, index)}
+                                  >
+                                    Apply
+                                  </Button>
+                                )}
                               </div>
                             ))}
                           </div>

@@ -1,11 +1,11 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+﻿
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import {
   RESOURCE_MODELS,
   OPERATING_RULES,
   PROCESS_SHIFT_TYPES,
   ASSIGNMENT_ROLES,
-  WEEKDAYS,
 } from "../constants";
 import {
   Alert,
@@ -117,7 +117,10 @@ function BrandForm({ value, onChange, pods }) {
   );
 }
 
-export default function BrandsPage() {
+export default function BrandsPage({ user }) {
+  const isAdmin = user?.role === "ADMIN";
+  const canManageAssignments = isAdmin || user?.role === "MANAGER";
+
   const [brands, setBrands] = useState([]);
   const [pods, setPods] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -137,6 +140,7 @@ export default function BrandsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
+
     try {
       const [brandRes, podRes, employeeRes, assignmentRes] = await Promise.all([
         api.brands.list(),
@@ -146,6 +150,7 @@ export default function BrandsPage() {
       ]);
 
       const brandList = brandRes.data || [];
+
       setBrands(brandList);
       setPods(podRes.data || []);
       setEmployees(employeeRes.data || []);
@@ -154,13 +159,21 @@ export default function BrandsPage() {
       const processResults = await Promise.all(
         brandList.map((brand) => api.brands.processes(brand.id))
       );
-      const allProcesses = processResults.flatMap((result) => result.data || []);
+
+      const allProcesses = processResults.flatMap(
+        (result) => result.data || []
+      );
+
       setProcesses(allProcesses);
 
       setSelectedBrand((current) => {
-        if (current && brandList.some((brand) => String(brand.id) === String(current))) {
+        if (
+          current &&
+          brandList.some((brand) => String(brand.id) === String(current))
+        ) {
           return current;
         }
+
         return brandList.length ? String(brandList[0].id) : "";
       });
     } catch (err) {
@@ -175,7 +188,10 @@ export default function BrandsPage() {
   }, [loadData]);
 
   const selectedBrandProcesses = useMemo(
-    () => processes.filter((process) => String(process.brand_id) === String(selectedBrand)),
+    () =>
+      processes.filter(
+        (process) => String(process.brand_id) === String(selectedBrand)
+      ),
     [processes, selectedBrand]
   );
 
@@ -192,12 +208,15 @@ export default function BrandsPage() {
   }
 
   function openCreateBrand() {
+    if (!isAdmin) return;
     setBrandForm(blankBrand);
     setModal({ type: "brand", mode: "create" });
     setError("");
   }
 
   function openEditBrand(brand) {
+    if (!isAdmin) return;
+
     setBrandForm({
       brand_code: brand.brand_code || "",
       name: brand.name || "",
@@ -206,17 +225,22 @@ export default function BrandsPage() {
       holiday_region: brand.holiday_region || "IN",
       is_active: brand.is_active,
     });
+
     setModal({ type: "brand", mode: "edit", item: brand });
     setError("");
   }
 
   function openCreateProcess() {
+    if (!isAdmin) return;
+
     setProcessForm({ ...blankProcess, brand_id: selectedBrand });
     setModal({ type: "process", mode: "create" });
     setError("");
   }
 
   function openEditProcess(process) {
+    if (!isAdmin) return;
+
     setProcessForm({
       brand_id: String(process.brand_id),
       process_name: process.process_name || "",
@@ -231,17 +255,21 @@ export default function BrandsPage() {
       min_staff_holiday: process.min_staff_holiday ?? 1,
       is_active: process.is_active,
     });
+
     setModal({ type: "process", mode: "edit", item: process });
     setError("");
   }
 
   function openCreateAssignment() {
+    if (!canManageAssignments) return;
+
     setAssignmentForm({
       ...blankAssignment,
       brand_process_id: selectedBrandProcesses.length
         ? String(selectedBrandProcesses[0].id)
         : "",
     });
+
     setModal({ type: "assignment", mode: "create" });
     setError("");
   }
@@ -254,6 +282,12 @@ export default function BrandsPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
+    if (!modal) return;
+    if (modal.type === "brand" && !isAdmin) return;
+    if (modal.type === "process" && !isAdmin) return;
+    if (modal.type === "assignment" && !canManageAssignments) return;
+
     setSaving(true);
     setError("");
     setSuccess("");
@@ -304,6 +338,7 @@ export default function BrandsPage() {
           workload_weight: Number(assignmentForm.workload_weight),
           priority_rank: Number(assignmentForm.priority_rank),
         };
+
         await api.brands.createAssignment(payload);
         setSuccess("Employee assignment created successfully.");
       }
@@ -318,12 +353,19 @@ export default function BrandsPage() {
   }
 
   async function removeAssignment(assignment) {
-    if (!window.confirm(
-      `Remove ${assignment.employee_name}'s assignment to ${assignment.process_name}?`
-    )) return;
+    if (!canManageAssignments) return;
+
+    if (
+      !window.confirm(
+        `Remove ${assignment.employee_name}'s assignment to ${assignment.process_name}?`
+      )
+    ) {
+      return;
+    }
 
     setError("");
     setSuccess("");
+
     try {
       await api.brands.deleteAssignment(assignment.id);
       setSuccess("Assignment removed.");
@@ -333,7 +375,9 @@ export default function BrandsPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading brands and processes..." />;
+  if (loading) {
+    return <LoadingState label="Loading brands and processes..." />;
+  }
 
   return (
     <>
@@ -341,22 +385,31 @@ export default function BrandsPage() {
         title="Brands & Processes"
         detail="Configure brand ownership, process operating rules, staffing requirements and employee assignments."
         actions={
-          <Button
-            variant="primary"
-            onClick={
-              tab === "brands"
-                ? openCreateBrand
+          (tab === "brands" && isAdmin) ||
+          (tab === "processes" && isAdmin) ||
+          (tab === "assignments" && canManageAssignments) ? (
+            <Button
+              variant="primary"
+              onClick={
+                tab === "brands"
+                  ? openCreateBrand
+                  : tab === "processes"
+                    ? openCreateProcess
+                    : openCreateAssignment
+              }
+            >
+              + {tab === "brands"
+                ? "Add brand"
                 : tab === "processes"
-                  ? openCreateProcess
-                  : openCreateAssignment
-            }
-          >
-            + {tab === "brands" ? "Add brand" : tab === "processes" ? "Add process" : "Add assignment"}
-          </Button>
+                  ? "Add process"
+                  : "Add assignment"}
+            </Button>
+          ) : null
         }
       />
 
       {error && !modal && <Alert tone="danger">{error}</Alert>}
+
       {success && (
         <Alert tone="success" onClose={() => setSuccess("")}>
           {success}
@@ -369,16 +422,19 @@ export default function BrandsPage() {
           <strong>{brands.length}</strong>
           <p>{brands.filter((brand) => brand.is_active).length} active</p>
         </div>
+
         <div className="sr-kpi">
           <span>Processes</span>
           <strong>{processes.length}</strong>
           <p>Configured operating processes</p>
         </div>
+
         <div className="sr-kpi">
           <span>Assignments</span>
           <strong>{assignments.length}</strong>
           <p>{assignments.filter((item) => item.is_active).length} active</p>
         </div>
+
         <div className="sr-kpi">
           <span>Employees</span>
           <strong>{employees.length}</strong>
@@ -415,9 +471,10 @@ export default function BrandsPage() {
                   <th>Processes</th>
                   <th>Region</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  {isAdmin && <th>Action</th>}
                 </tr>
               </thead>
+
               <tbody>
                 {brands.map((brand) => (
                   <tr key={brand.id}>
@@ -434,15 +491,24 @@ export default function BrandsPage() {
                         {brand.is_active ? "Active" : "Inactive"}
                       </Badge>
                     </td>
-                    <td>
-                      <Button onClick={() => openEditBrand(brand)}>Edit</Button>
-                    </td>
+
+                    {isAdmin && (
+                      <td>
+                        <Button onClick={() => openEditBrand(brand)}>
+                          Edit
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+
             {!brands.length && (
-              <EmptyState title="No brands configured" detail="Add a brand to begin configuring its processes." />
+              <EmptyState
+                title="No brands configured"
+                detail="Add a brand to begin configuring its processes."
+              />
             )}
           </div>
         )}
@@ -457,11 +523,14 @@ export default function BrandsPage() {
                 >
                   <option value="">Select brand</option>
                   {brands.map((brand) => (
-                    <option key={brand.id} value={brand.id}>{brand.name}</option>
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
+                    </option>
                   ))}
                 </SelectInput>
               </Field>
             </div>
+
             <div className="sr-table-wrap">
               <table className="sr-table">
                 <thead>
@@ -473,13 +542,16 @@ export default function BrandsPage() {
                     <th>Weekend staff</th>
                     <th>Holiday staff</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    {isAdmin && <th>Action</th>}
                   </tr>
                 </thead>
+
                 <tbody>
                   {selectedBrandProcesses.map((process) => (
                     <tr key={process.id}>
-                      <td><strong>{process.process_name}</strong></td>
+                      <td>
+                        <strong>{process.process_name}</strong>
+                      </td>
                       <td>{humanize(process.operating_rule)}</td>
                       <td>
                         {humanize(process.shift_type)}
@@ -495,17 +567,27 @@ export default function BrandsPage() {
                           {process.is_active ? "Active" : "Inactive"}
                         </Badge>
                       </td>
-                      <td>
-                        <Button onClick={() => openEditProcess(process)}>Edit</Button>
-                      </td>
+
+                      {isAdmin && (
+                        <td>
+                          <Button onClick={() => openEditProcess(process)}>
+                            Edit
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
+
               {!selectedBrandProcesses.length && (
                 <EmptyState
                   title="No processes found"
-                  detail={selectedBrand ? "Add a process for this brand." : "Select a brand to view its processes."}
+                  detail={
+                    selectedBrand
+                      ? "Add a process for this brand."
+                      : "Select a brand to view its processes."
+                  }
                 />
               )}
             </div>
@@ -524,9 +606,10 @@ export default function BrandsPage() {
                   <th>Workload</th>
                   <th>Priority</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  {canManageAssignments && <th>Action</th>}
                 </tr>
               </thead>
+
               <tbody>
                 {assignments.map((assignment) => (
                   <tr key={assignment.id}>
@@ -541,20 +624,27 @@ export default function BrandsPage() {
                         {assignment.is_active ? "Active" : "Inactive"}
                       </Badge>
                     </td>
-                    <td>
-                      <Button
-                        variant="danger"
-                        onClick={() => removeAssignment(assignment)}
-                      >
-                        Remove
-                      </Button>
-                    </td>
+
+                    {canManageAssignments && (
+                      <td>
+                        <Button
+                          variant="danger"
+                          onClick={() => removeAssignment(assignment)}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
+
             {!assignments.length && (
-              <EmptyState title="No assignments found" detail="Create an employee-to-process assignment." />
+              <EmptyState
+                title="No assignments found"
+                detail="Create an employee-to-process assignment."
+              />
             )}
           </div>
         )}
@@ -573,7 +663,9 @@ export default function BrandsPage() {
           wide
           footer={
             <>
-              <Button onClick={closeModal} disabled={saving}>Cancel</Button>
+              <Button onClick={closeModal} disabled={saving}>
+                Cancel
+              </Button>
               <Button
                 variant="primary"
                 type="submit"
@@ -601,107 +693,148 @@ export default function BrandsPage() {
                 <Field label="Brand">
                   <SelectInput
                     value={processForm.brand_id}
-                    onChange={(e) => updateProcessField("brand_id", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("brand_id", e.target.value)
+                    }
                     required
                     disabled={modal.mode === "edit"}
                   >
                     <option value="">Select brand</option>
                     {brands.map((brand) => (
-                      <option key={brand.id} value={brand.id}>{brand.name}</option>
+                      <option key={brand.id} value={brand.id}>
+                        {brand.name}
+                      </option>
                     ))}
                   </SelectInput>
                 </Field>
+
                 <Field label="Process name">
                   <TextInput
                     value={processForm.process_name}
-                    onChange={(e) => updateProcessField("process_name", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("process_name", e.target.value)
+                    }
                     maxLength={100}
                     required
                   />
                 </Field>
+
                 <Field label="Operating rule">
                   <SelectInput
                     value={processForm.operating_rule}
-                    onChange={(e) => updateProcessField("operating_rule", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("operating_rule", e.target.value)
+                    }
                   >
                     {OPERATING_RULES.map((rule) => (
-                      <option key={rule} value={rule}>{humanize(rule)}</option>
+                      <option key={rule} value={rule}>
+                        {humanize(rule)}
+                      </option>
                     ))}
                   </SelectInput>
                 </Field>
+
                 {processForm.operating_rule === "CUSTOM_DAYS" && (
                   <Field label="Operating days">
                     <WeekdayField
                       value={processForm.custom_operating_days}
-                      onChange={(value) => updateProcessField("custom_operating_days", value)}
+                      onChange={(value) =>
+                        updateProcessField("custom_operating_days", value)
+                      }
                     />
                   </Field>
                 )}
+
                 <Field label="Shift type">
                   <SelectInput
                     value={processForm.shift_type}
-                    onChange={(e) => updateProcessField("shift_type", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("shift_type", e.target.value)
+                    }
                   >
                     {PROCESS_SHIFT_TYPES.map((shift) => (
-                      <option key={shift} value={shift}>{humanize(shift)}</option>
+                      <option key={shift} value={shift}>
+                        {humanize(shift)}
+                      </option>
                     ))}
                   </SelectInput>
                 </Field>
+
                 <Field label="Shift start">
                   <TextInput
                     type="time"
                     value={processForm.shift_start_time}
-                    onChange={(e) => updateProcessField("shift_start_time", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("shift_start_time", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Shift end">
                   <TextInput
                     type="time"
                     value={processForm.shift_end_time}
-                    onChange={(e) => updateProcessField("shift_end_time", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("shift_end_time", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Minimum weekday staff">
                   <TextInput
                     type="number"
                     min="0"
                     value={processForm.min_staff_weekday}
-                    onChange={(e) => updateProcessField("min_staff_weekday", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("min_staff_weekday", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Minimum weekend staff">
                   <TextInput
                     type="number"
                     min="0"
                     value={processForm.min_staff_weekend}
-                    onChange={(e) => updateProcessField("min_staff_weekend", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("min_staff_weekend", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Minimum holiday staff">
                   <TextInput
                     type="number"
                     min="0"
                     value={processForm.min_staff_holiday}
-                    onChange={(e) => updateProcessField("min_staff_holiday", e.target.value)}
+                    onChange={(e) =>
+                      updateProcessField("min_staff_holiday", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Process status">
                   <CheckField
                     label="Process is active"
                     checked={processForm.is_active}
-                    onChange={(value) => updateProcessField("is_active", value)}
+                    onChange={(value) =>
+                      updateProcessField("is_active", value)
+                    }
                   />
                 </Field>
+
                 <Field label="Public holiday handling">
                   <CheckField
                     label="Observe public holidays"
                     checked={processForm.observe_public_holidays}
-                    onChange={(value) => updateProcessField("observe_public_holidays", value)}
+                    onChange={(value) =>
+                      updateProcessField("observe_public_holidays", value)
+                    }
                   />
                 </Field>
               </div>
@@ -712,41 +845,56 @@ export default function BrandsPage() {
                 <Field label="Employee">
                   <SelectInput
                     value={assignmentForm.employee_id}
-                    onChange={(e) => updateAssignmentField("employee_id", e.target.value)}
+                    onChange={(e) =>
+                      updateAssignmentField("employee_id", e.target.value)
+                    }
                     required
                   >
                     <option value="">Select employee</option>
-                    {employees.filter((employee) => employee.is_active).map((employee) => (
-                      <option key={employee.id} value={employee.id}>
-                        {employee.full_name} · {employee.employee_code}
-                      </option>
-                    ))}
+                    {employees
+                      .filter((employee) => employee.is_active)
+                      .map((employee) => (
+                        <option key={employee.id} value={employee.id}>
+                          {employee.full_name} · {employee.employee_code}
+                        </option>
+                      ))}
                   </SelectInput>
                 </Field>
+
                 <Field label="Process">
                   <SelectInput
                     value={assignmentForm.brand_process_id}
-                    onChange={(e) => updateAssignmentField("brand_process_id", e.target.value)}
+                    onChange={(e) =>
+                      updateAssignmentField("brand_process_id", e.target.value)
+                    }
                     required
                   >
                     <option value="">Select process</option>
-                    {processes.filter((process) => process.is_active).map((process) => (
-                      <option key={process.id} value={process.id}>
-                        {process.brand_name} · {process.process_name}
+                    {processes
+                      .filter((process) => process.is_active)
+                      .map((process) => (
+                        <option key={process.id} value={process.id}>
+                          {process.brand_name} · {process.process_name}
+                        </option>
+                      ))}
+                  </SelectInput>
+                </Field>
+
+                <Field label="Assignment role">
+                  <SelectInput
+                    value={assignmentForm.assignment_role}
+                    onChange={(e) =>
+                      updateAssignmentField("assignment_role", e.target.value)
+                    }
+                  >
+                    {ASSIGNMENT_ROLES.map((role) => (
+                      <option key={role} value={role}>
+                        {humanize(role)}
                       </option>
                     ))}
                   </SelectInput>
                 </Field>
-                <Field label="Assignment role">
-                  <SelectInput
-                    value={assignmentForm.assignment_role}
-                    onChange={(e) => updateAssignmentField("assignment_role", e.target.value)}
-                  >
-                    {ASSIGNMENT_ROLES.map((role) => (
-                      <option key={role} value={role}>{humanize(role)}</option>
-                    ))}
-                  </SelectInput>
-                </Field>
+
                 <Field label="Workload weight (0–1)">
                   <TextInput
                     type="number"
@@ -754,24 +902,32 @@ export default function BrandsPage() {
                     max="1"
                     step="0.05"
                     value={assignmentForm.workload_weight}
-                    onChange={(e) => updateAssignmentField("workload_weight", e.target.value)}
+                    onChange={(e) =>
+                      updateAssignmentField("workload_weight", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Priority rank">
                   <TextInput
                     type="number"
                     min="1"
                     value={assignmentForm.priority_rank}
-                    onChange={(e) => updateAssignmentField("priority_rank", e.target.value)}
+                    onChange={(e) =>
+                      updateAssignmentField("priority_rank", e.target.value)
+                    }
                     required
                   />
                 </Field>
+
                 <Field label="Assignment status">
                   <CheckField
                     label="Assignment is active"
                     checked={assignmentForm.is_active}
-                    onChange={(value) => updateAssignmentField("is_active", value)}
+                    onChange={(value) =>
+                      updateAssignmentField("is_active", value)
+                    }
                   />
                 </Field>
               </div>

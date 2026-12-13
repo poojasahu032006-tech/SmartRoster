@@ -31,3 +31,13 @@ Thumbs.db
 
 # Database certificates
 backend/certs/
+
+# Local backups and recovery files
+*.backup
+*.pre-token-fix
+*.broken-backup
+README_before_submission_edits.md
+
+# Local credential / secret files
+*credentials*
+*password*

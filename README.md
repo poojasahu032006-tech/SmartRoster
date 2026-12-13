@@ -2,6 +2,11 @@
 
 SmartRoster is a web-based roster management application designed for D2C customer experience operations. It helps teams manage employees, brands, processes, availability, roster generation, conflicts, and publishing.
 
+## Project Links
+
+- **Live Application:** https://smartroster-one.vercel.app
+- **GitHub Repository:** https://github.com/poojasahu032006-tech/SmartRoster
+- **Backend API:** https://smartroster-api-qqyk.onrender.com
 ## Technology Stack
 
 ### Frontend
@@ -19,12 +24,13 @@ SmartRoster is a web-based roster management application designed for D2C custom
 - REST API
 
 ### Database
-- MySQL 8.0.16+ for the configured database setup
-- SQLite for the local development/demo database
+- TiDB Cloud (MySQL-compatible) for the deployed production database.
+- SQLite for the local development/demo database.
+- SQLAlchemy and PyMySQL for database connectivity.
 
 ### Local Demo Database
 
-The SQLite database used during local development is maintained locally and is excluded from version control. It is not included in the public repository. For a fresh setup, configure the MySQL database using the instructions below.
+The populated SQLite demo database is maintained locally and excluded from version control. It is not included in the public repository. No standalone demo-data seed script is currently provided. A fresh clone does not automatically contain the populated demonstration dataset. The deployed application uses a separate TiDB Cloud production database.
 
 ## Core Features
 
@@ -177,7 +183,7 @@ SmartRoster supports authenticated access and role-based permissions.
 | MANAGER | Management-level access and permitted write actions |
 | VIEWER | Read access; restricted from protected write actions |
 
-Newly registered accounts receive the VIEWER role by default. Protected API routes require authentication, and write operations are restricted according to the assigned role.
+The first registered account receives the ADMIN role. Subsequent registrations receive the VIEWER role by default. Protected API routes require authentication, and write operations are restricted according to the assigned role.
 
 ## Roster Validation
 
@@ -311,20 +317,28 @@ I would prioritize reliable coverage, explainable scheduling decisions, and a sm
 - Keep database passwords and production secret keys outside source control.
 - Local database files and database backups are excluded through `.gitignore`.
 - Do not upload the local demo database or backup files to a public repository.
-- Configure production environment variables separately before deployment.
+- Production environment variables are configured securely in the hosting platforms.
 - Use a secure, unique `SECRET_KEY` in production.
 
 ## Current Verification
 
 The following checks have been completed during development:
 
-- Backend automated tests: 47 passed.
+- Backend automated tests: 82 passed (latest local test run).
 - Python compilation check: passed.
 - Backend dependency check: no broken requirements found.
-- Frontend production build: successful.
+- Frontend production build: successful (Vite build completed in 2.37 seconds).
 
-## Future Deployment
+## Production Deployment
 
-For production deployment, configure the backend and frontend hosting environments, production database credentials, a secure `SECRET_KEY`, and the allowed CORS origins.
+SmartRoster is deployed and accessible online.
 
-The application should be deployed with realistic sample data and tested through its publicly accessible URL before submission.
+- **Frontend:** https://smartroster-one.vercel.app
+- **Backend API:** https://smartroster-api-qqyk.onrender.com
+- **Frontend hosting:** Vercel
+- **Backend hosting:** Render
+- **Production database:** TiDB Cloud (MySQL-compatible)
+
+Production credentials and environment variables are configured in the hosting environments and are not committed to this repository.
+
+The deployed application is accessible through its public URL. Authentication and role-based access changes have been verified locally; the latest changes should be deployed and independently verified before claiming production authentication coverage.

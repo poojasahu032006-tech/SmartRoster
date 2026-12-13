@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import {
   Alert,
@@ -19,7 +20,9 @@ const blankForm = {
   pod_lead_id: "",
 };
 
-export default function PodsPage() {
+export default function PodsPage({ user }) {
+  const isAdmin = user?.role === "ADMIN";
+
   const [pods, setPods] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,12 +60,16 @@ export default function PodsPage() {
   }
 
   function openCreate() {
+    if (!isAdmin) return;
+
     setForm(blankForm);
     setModal({ mode: "create" });
     setError("");
   }
 
   function openEdit(pod) {
+    if (!isAdmin) return;
+
     setForm({
       name: pod.name || "",
       description: pod.description || "",
@@ -80,6 +87,9 @@ export default function PodsPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
+    if (!isAdmin || !modal) return;
+
     setError("");
     setSuccess("");
 
@@ -131,9 +141,11 @@ export default function PodsPage() {
         title="Pod Management"
         detail="Organize operational teams, review pod capacity and assign pod leads."
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            + Add pod
-          </Button>
+          isAdmin ? (
+            <Button variant="primary" onClick={openCreate}>
+              + Add pod
+            </Button>
+          ) : null
         }
       />
 
@@ -188,7 +200,7 @@ export default function PodsPage() {
                   <th>Pod lead</th>
                   <th>Employees</th>
                   <th>Brands</th>
-                  <th>Action</th>
+                  {isAdmin && <th>Action</th>}
                 </tr>
               </thead>
               <tbody>
@@ -202,11 +214,13 @@ export default function PodsPage() {
                     <td>{pod.pod_lead_name || "Not assigned"}</td>
                     <td>{pod.employee_count ?? 0}</td>
                     <td>{pod.brand_count ?? 0}</td>
-                    <td>
-                      <Button onClick={() => openEdit(pod)}>
-                        Edit pod
-                      </Button>
-                    </td>
+                    {isAdmin && (
+                      <td>
+                        <Button onClick={() => openEdit(pod)}>
+                          Edit pod
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -216,12 +230,18 @@ export default function PodsPage() {
           <EmptyState
             title="No pods configured"
             detail="Create an operational pod to organize employees and brands."
-            action={<Button variant="primary" onClick={openCreate}>Add pod</Button>}
+            action={
+              isAdmin ? (
+                <Button variant="primary" onClick={openCreate}>
+                  Add pod
+                </Button>
+              ) : null
+            }
           />
         )}
       </section>
 
-      {modal && (
+      {modal && isAdmin && (
         <Modal
           title={modal.mode === "create" ? "Create pod" : "Edit pod"}
           onClose={closeModal}

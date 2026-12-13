@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { TIME_OFF_TYPES, TIME_OFF_STATUSES } from "../constants";
 import {
@@ -34,7 +35,10 @@ const blankTimeOff = {
   reason: "",
 };
 
-export default function CalendarPage() {
+export default function CalendarPage({ user }) {
+  const isAdmin = user?.role === "ADMIN";
+  const canManageTimeOff = ["ADMIN", "MANAGER"].includes(user?.role);
+
   const [holidays, setHolidays] = useState([]);
   const [timeOff, setTimeOff] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -72,12 +76,14 @@ export default function CalendarPage() {
   }, [loadData]);
 
   function openHolidayCreate() {
+    if (!isAdmin) return;
     setHolidayForm(blankHoliday);
     setModal({ type: "holiday", mode: "create" });
     setError("");
   }
 
   function openHolidayEdit(item) {
+    if (!isAdmin) return;
     setHolidayForm({
       name: item.name || "",
       holiday_date: item.holiday_date || today,
@@ -88,12 +94,14 @@ export default function CalendarPage() {
   }
 
   function openTimeOffCreate() {
+    if (!canManageTimeOff) return;
     setTimeOffForm(blankTimeOff);
     setModal({ type: "timeoff", mode: "create" });
     setError("");
   }
 
   function openTimeOffEdit(item) {
+    if (!canManageTimeOff) return;
     setTimeOffForm({
       employee_id: String(item.employee_id),
       off_type: item.off_type || "PLANNED_LEAVE",
@@ -114,6 +122,15 @@ export default function CalendarPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
+    if (
+      !modal ||
+      (modal.type === "holiday" && !isAdmin) ||
+      (modal.type === "timeoff" && !canManageTimeOff)
+    ) {
+      return;
+    }
+
     setError("");
     setSuccess("");
     setSaving(true);
@@ -158,6 +175,9 @@ export default function CalendarPage() {
   }
 
   async function deleteRecord(type, item) {
+    if (type === "holiday" && !isAdmin) return;
+    if (type === "timeoff" && !canManageTimeOff) return;
+
     const label = type === "holiday" ? item.name : item.employee_name;
     if (!window.confirm(`Delete this record for ${label}?`)) return;
 
@@ -187,18 +207,22 @@ export default function CalendarPage() {
 
   if (loading) return <LoadingState label="Loading calendar and availability..." />;
 
+  const canAdd = tab === "holidays" ? isAdmin : canManageTimeOff;
+
   return (
     <>
       <PageIntro
         title="Calendar & Availability"
         detail="Manage regional public holidays, planned leave, compensatory offs and employee unavailability."
         actions={
-          <Button
-            variant="primary"
-            onClick={tab === "holidays" ? openHolidayCreate : openTimeOffCreate}
-          >
-            + {tab === "holidays" ? "Add holiday" : "Add leave"}
-          </Button>
+          canAdd ? (
+            <Button
+              variant="primary"
+              onClick={tab === "holidays" ? openHolidayCreate : openTimeOffCreate}
+            >
+              + {tab === "holidays" ? "Add holiday" : "Add leave"}
+            </Button>
+          ) : null
         }
       />
 
@@ -257,7 +281,7 @@ export default function CalendarPage() {
                   <th>Holiday</th>
                   <th>Date</th>
                   <th>Region</th>
-                  <th>Action</th>
+                  {isAdmin && <th>Action</th>}
                 </tr>
               </thead>
               <tbody>
@@ -266,17 +290,19 @@ export default function CalendarPage() {
                     <td><strong>{item.name}</strong></td>
                     <td>{item.holiday_date}</td>
                     <td>{item.region}</td>
-                    <td>
-                      <div className="sr-actions">
-                        <Button onClick={() => openHolidayEdit(item)}>Edit</Button>
-                        <Button
-                          variant="danger"
-                          onClick={() => deleteRecord("holiday", item)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </td>
+                    {isAdmin && (
+                      <td>
+                        <div className="sr-actions">
+                          <Button onClick={() => openHolidayEdit(item)}>Edit</Button>
+                          <Button
+                            variant="danger"
+                            onClick={() => deleteRecord("holiday", item)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -316,7 +342,7 @@ export default function CalendarPage() {
                     <th>End date</th>
                     <th>Status</th>
                     <th>Reason</th>
-                    <th>Action</th>
+                    {canManageTimeOff && <th>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -340,17 +366,19 @@ export default function CalendarPage() {
                         </Badge>
                       </td>
                       <td>{item.reason || "—"}</td>
-                      <td>
-                        <div className="sr-actions">
-                          <Button onClick={() => openTimeOffEdit(item)}>Edit</Button>
-                          <Button
-                            variant="danger"
-                            onClick={() => deleteRecord("timeoff", item)}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
+                      {canManageTimeOff && (
+                        <td>
+                          <div className="sr-actions">
+                            <Button onClick={() => openTimeOffEdit(item)}>Edit</Button>
+                            <Button
+                              variant="danger"
+                              onClick={() => deleteRecord("timeoff", item)}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

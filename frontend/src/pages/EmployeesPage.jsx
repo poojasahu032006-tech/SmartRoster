@@ -1,10 +1,10 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import {
   ROLE_TITLES,
   WEEKLY_OFF_TYPES,
   SHIFT_TYPES,
-  WEEKDAYS,
 } from "../constants";
 import {
   Alert,
@@ -43,7 +43,9 @@ const blankForm = {
   relieved_on: "",
 };
 
-export default function EmployeesPage() {
+export default function EmployeesPage({ user }) {
+  const canManage = ["ADMIN", "MANAGER"].includes(user?.role);
+
   const [employees, setEmployees] = useState([]);
   const [pods, setPods] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,6 +86,8 @@ export default function EmployeesPage() {
   }
 
   function openCreate() {
+    if (!canManage) return;
+
     setForm({
       ...blankForm,
       pod_id: pods.length ? String(pods[0].id) : "",
@@ -93,6 +97,8 @@ export default function EmployeesPage() {
   }
 
   function openEdit(employee) {
+    if (!canManage) return;
+
     setForm({
       employee_code: employee.employee_code || "",
       full_name: employee.full_name || "",
@@ -126,6 +132,8 @@ export default function EmployeesPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!canManage) return;
+
     setError("");
     setSuccess("");
 
@@ -142,10 +150,7 @@ export default function EmployeesPage() {
       return;
     }
 
-    if (
-      form.relieved_on &&
-      form.relieved_on < form.joined_on
-    ) {
+    if (form.relieved_on && form.relieved_on < form.joined_on) {
       setError("Relieved date cannot be earlier than joining date.");
       return;
     }
@@ -226,9 +231,11 @@ export default function EmployeesPage() {
         title="Employee Management"
         detail="Maintain employee profiles, pod membership, shift preferences and weekly-off rules."
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            + Add employee
-          </Button>
+          canManage ? (
+            <Button variant="primary" onClick={openCreate}>
+              + Add employee
+            </Button>
+          ) : null
         }
       />
 
@@ -313,7 +320,7 @@ export default function EmployeesPage() {
                 <th>Weekly off</th>
                 <th>Preferred shift</th>
                 <th>Roster status</th>
-                <th>Action</th>
+                {canManage && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -346,9 +353,11 @@ export default function EmployeesPage() {
                       </Badge>
                     </div>
                   </td>
-                  <td>
-                    <Button onClick={() => openEdit(employee)}>Edit</Button>
-                  </td>
+                  {canManage && (
+                    <td>
+                      <Button onClick={() => openEdit(employee)}>Edit</Button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -363,7 +372,7 @@ export default function EmployeesPage() {
         </div>
       </section>
 
-      {modal && (
+      {modal && canManage && (
         <Modal
           title={modal.mode === "create" ? "Add employee" : "Edit employee"}
           onClose={closeModal}

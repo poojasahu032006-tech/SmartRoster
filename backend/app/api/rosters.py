@@ -1,4 +1,5 @@
-﻿"""Monthly roster generation, views, validation, conflicts and publishing API."""
+﻿
+"""Monthly roster generation, views, validation, conflicts and publishing API."""
 
 import re
 from datetime import date
@@ -7,6 +8,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import select
 
 from app.extensions import db
+from app.api.auth import roles_required
 from app.models import (
     Roster,
     RosterAllocation,
@@ -98,6 +100,7 @@ def list_rosters():
 
 
 @rosters_bp.post("/generate")
+@roles_required("ADMIN", "MANAGER")
 def generate_roster():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -157,6 +160,7 @@ def get_roster_detail(roster_id):
 # -------------------- VALIDATION, PUBLISHING AND REVISIONS --------------------
 
 @rosters_bp.post("/<int:roster_id>/validate")
+@roles_required("ADMIN", "MANAGER")
 def validate_roster(roster_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()
@@ -173,6 +177,7 @@ def validate_roster(roster_id):
 
 
 @rosters_bp.post("/<int:roster_id>/publish")
+@roles_required("ADMIN", "MANAGER")
 def publish_roster(roster_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()
@@ -189,6 +194,7 @@ def publish_roster(roster_id):
 
 
 @rosters_bp.post("/<int:roster_id>/revise")
+@roles_required("ADMIN", "MANAGER")
 def revise_roster(roster_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()
@@ -247,6 +253,7 @@ def list_conflicts(roster_id):
 
 
 @rosters_bp.post("/<int:roster_id>/conflicts/<int:conflict_id>/resolve")
+@roles_required("ADMIN", "MANAGER")
 def resolve_conflict(roster_id, conflict_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()
@@ -439,6 +446,7 @@ def roster_view(roster_id):
 # -------------------- MANUAL CHANGES AND UNAVAILABILITY --------------------
 
 @rosters_bp.post("/<int:roster_id>/manual-edit")
+@roles_required("ADMIN", "MANAGER")
 def manual_edit(roster_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()
@@ -493,6 +501,7 @@ def manual_edit(roster_id):
 
 
 @rosters_bp.post("/<int:roster_id>/unavailability")
+@roles_required("ADMIN", "MANAGER")
 def mark_unavailable(roster_id):
     if get_roster(roster_id) is None:
         return missing_roster_response()

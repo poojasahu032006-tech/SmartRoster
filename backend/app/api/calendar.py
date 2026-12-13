@@ -1,4 +1,5 @@
-﻿"""Public holiday and employee time-off management API."""
+﻿
+"""Public holiday and employee time-off management API."""
 
 from datetime import date
 
@@ -9,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import Employee, EmployeeTimeOff, PublicHoliday
 from app.models.calendar import TIME_OFF_TYPES, TIME_OFF_STATUSES
+from app.api.auth import roles_required
 
 calendar_bp = Blueprint("calendar", __name__)
 
@@ -59,6 +61,7 @@ def list_holidays():
 
 
 @calendar_bp.post("/holidays")
+@roles_required("ADMIN")
 def create_holiday():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -101,6 +104,7 @@ def create_holiday():
 
 
 @calendar_bp.patch("/holidays/<int:holiday_id>")
+@roles_required("ADMIN")
 def update_holiday(holiday_id):
     item = db.session.get(PublicHoliday, holiday_id)
     if item is None:
@@ -148,6 +152,7 @@ def update_holiday(holiday_id):
 
 
 @calendar_bp.delete("/holidays/<int:holiday_id>")
+@roles_required("ADMIN")
 def delete_holiday(holiday_id):
     item = db.session.get(PublicHoliday, holiday_id)
     if item is None:
@@ -177,6 +182,7 @@ def list_time_off():
 
 
 @calendar_bp.post("/time-off")
+@roles_required("ADMIN", "MANAGER")
 def create_time_off():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -232,6 +238,7 @@ def create_time_off():
 
 
 @calendar_bp.patch("/time-off/<int:time_off_id>")
+@roles_required("ADMIN", "MANAGER")
 def update_time_off(time_off_id):
     item = db.session.get(EmployeeTimeOff, time_off_id)
     if item is None:
@@ -290,6 +297,7 @@ def update_time_off(time_off_id):
 
 
 @calendar_bp.delete("/time-off/<int:time_off_id>")
+@roles_required("ADMIN", "MANAGER")
 def delete_time_off(time_off_id):
     item = db.session.get(EmployeeTimeOff, time_off_id)
     if item is None:

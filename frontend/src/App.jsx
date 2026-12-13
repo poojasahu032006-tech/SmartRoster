@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
   auth,
@@ -16,6 +17,7 @@ import DashboardPage from "./pages/DashboardPage";
 import EmployeesPage from "./pages/EmployeesPage";
 import PodsPage from "./pages/PodsPage";
 import RosterPage from "./pages/RosterPage";
+import UsersPage from "./pages/UsersPage";
 
 function useApiStatus() {
   const [apiStatus, setApiStatus] = useState({
@@ -30,7 +32,7 @@ function useApiStatus() {
         if (!active) return;
         setApiStatus({
           connected: res.status === "ok",
-          label: res.status === "ok" ? `API online · ${res.db_dialect}` : "API offline",
+          label: res.status === "ok" ? `API online � ${res.db_dialect}` : "API offline",
         });
       })
       .catch(() => {
@@ -47,13 +49,14 @@ function useApiStatus() {
 function ProtectedRoutes({ user }) {
   return (
     <Routes>
-      <Route path="/" element={<DashboardPage />} />
-      <Route path="/roster" element={<RosterPage />} />
-      <Route path="/conflicts" element={<ConflictsPage />} />
-      <Route path="/employees" element={<EmployeesPage />} />
-      <Route path="/brands" element={<BrandsPage />} />
-      <Route path="/calendar" element={<CalendarPage />} />
-      <Route path="/pods" element={<PodsPage />} />
+      <Route path="/" element={<DashboardPage user={user} />} />
+      <Route path="/roster" element={<RosterPage user={user} />} />
+      <Route path="/conflicts" element={<ConflictsPage user={user} />} />
+      <Route path="/employees" element={<EmployeesPage user={user} />} />
+      <Route path="/brands" element={<BrandsPage user={user} />} />
+      <Route path="/calendar" element={<CalendarPage user={user} />} />
+      <Route path="/pods" element={<PodsPage user={user} />} />
+      <Route path="/users" element={user?.role === "ADMIN" ? <UsersPage /> : <Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

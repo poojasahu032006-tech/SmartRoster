@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import Icon from "./Icons";
 
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/brands", label: "Brands & Processes", icon: "brands" },
   { to: "/calendar", label: "Calendar & Availability", icon: "calendar" },
   { to: "/pods", label: "Pods & Assignments", icon: "pods" },
+  { to: "/users", label: "User Management", icon: "employees" },
 ];
 
 const TITLES = {
@@ -20,6 +21,7 @@ const TITLES = {
   "/brands": ["Brands & Processes", "Operating rules, staffing, and assignments"],
   "/calendar": ["Calendar & Availability", "Holidays, leave, and unavailability"],
   "/pods": ["Pods & Assignments", "Teams, leads, and brand ownership"],
+  "/users": ["User Management", "Workspace accounts and access roles"],
 };
 
 export function Sidebar({ open, onNavigate, user, onLogout }) {
@@ -44,7 +46,7 @@ export function Sidebar({ open, onNavigate, user, onLogout }) {
       </div>
 
       <nav className="sr-nav" aria-label="Primary">
-        {NAV.map((item) => (
+        {NAV.filter(item => item.to !== "/users" || user?.role === "ADMIN").map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -115,7 +117,7 @@ export function Sidebar({ open, onNavigate, user, onLogout }) {
             <strong>{user?.full_name || "Account"}</strong>
             <small>{user?.role || "VIEWER"}</small>
           </span>
-          <span className="sr-account-chevron">{accountOpen ? "⌄" : "⌃"}</span>
+          <span className="sr-account-chevron">{accountOpen ? "?" : "^"}</span>
         </button>
       </div>
 

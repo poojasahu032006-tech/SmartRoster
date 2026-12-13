@@ -1,4 +1,5 @@
-﻿"""Employees API: workforce listing, creation, and updates."""
+﻿
+"""Employees API: workforce listing, creation, and updates."""
 
 from datetime import date
 
@@ -10,6 +11,7 @@ from app.extensions import db
 from app.models import Employee, Pod
 from app.models.organization import ROLE_TITLES, WEEKLY_OFF_TYPES, SHIFT_TYPES
 from app.scheduling.calendar_resolver import WEEKDAY_CODES
+from app.api.auth import roles_required
 
 employees_bp = Blueprint("employees", __name__)
 
@@ -167,6 +169,7 @@ def list_employees():
 
 
 @employees_bp.post("")
+@roles_required("ADMIN", "MANAGER")
 def create_employee():
     data = request.get_json(silent=True)
 
@@ -199,6 +202,7 @@ def create_employee():
 
 
 @employees_bp.patch("/<int:employee_id>")
+@roles_required("ADMIN", "MANAGER")
 def update_employee(employee_id):
     employee = db.session.get(Employee, employee_id)
 
@@ -245,4 +249,3 @@ def update_employee(employee_id):
         return jsonify({"error": "Could not update employee due to a data constraint."}), 409
 
     return jsonify({"data": serialize_employee(employee)}), 200
-
