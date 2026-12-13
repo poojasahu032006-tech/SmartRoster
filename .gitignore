@@ -28,3 +28,6 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+# Database certificates
+backend/certs/

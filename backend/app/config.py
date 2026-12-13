@@ -53,6 +53,14 @@ class ProductionConfig(Config):
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
         "pool_recycle": 300,
+        "connect_args": {
+            "ssl": {
+                "ca": os.getenv(
+                    "TIDB_CA_CERT_PATH",
+                    str(BASE_DIR / "certs" / "tidb-ca.pem"),
+                )
+            }
+        },
     }
 
 
